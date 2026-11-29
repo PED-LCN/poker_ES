@@ -1,6 +1,7 @@
 package engenharia.de.software.poker.api.model.entity;
 
 import jakarta.persistence.*;
+import engenharia.de.software.poker.api.exception.InvalidMatchStateException;
 import lombok.*;
 
 @Entity
@@ -14,7 +15,7 @@ public class Match {
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    private MatchState state;
+    private MatchStatus state;
 
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "table_id", referencedColumnName = "id")
@@ -25,6 +26,29 @@ public class Match {
     private Player creator;
 
     public void start() {
-        this.state = MatchState.IN_PROGRESS;
+        currentState().start(this);
+    }
+
+    public void finish() {
+        currentState().finish(this);
+    }
+
+    public void validateCanJoin() {
+        currentState().validateCanJoin();
+    }
+
+    public void validateCanStart() {
+        currentState().validateCanStart();
+    }
+
+    private MatchState currentState() {
+        if (state == null) {
+            throw new InvalidMatchStateException("Match state has not been initialized.");
+        }
+        return switch (state) {
+            case WAITING_PLAYERS -> new WaitingPlayersState();
+            case IN_PROGRESS -> new InProgressState();
+            case FINISHED -> new FinishedState();
+        };
     }
 }

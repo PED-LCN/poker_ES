@@ -5,7 +5,7 @@ import engenharia.de.software.poker.api.dto.match.MatchEntryResponse;
 import engenharia.de.software.poker.api.dto.match.MatchListResponse;
 import engenharia.de.software.poker.api.exception.*;
 import engenharia.de.software.poker.api.model.entity.Match;
-import engenharia.de.software.poker.api.model.entity.MatchState;
+import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
 import engenharia.de.software.poker.api.repository.MatchRepository;
@@ -32,9 +32,7 @@ public class MatchService {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
 
-        if (match.getState() != MatchState.WAITING_PLAYERS) {
-            throw new MatchAlreadyStartedException("Cannot join. The match has already started or finished.");
-        }
+        match.validateCanJoin();
 
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
@@ -65,9 +63,7 @@ public class MatchService {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
 
-        if (match.getState() != MatchState.WAITING_PLAYERS) {
-            throw new InvalidMatchStateException("Match is already in progress or finished.");
-        }
+        match.validateCanStart();
 
         if (match.getCreator() == null
                 || !match.getCreator().getId().equals(requestingPlayerId)
@@ -91,7 +87,7 @@ public class MatchService {
     
     @Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
-        List<Match> matches = matchRepository.findByState(MatchState.WAITING_PLAYERS);
+        List<Match> matches = matchRepository.findByState(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
                 .filter(match -> match.getPokerTable() != null && match.getPokerTable().isAvailable())
                 .map(MatchListResponse::fromEntity)
