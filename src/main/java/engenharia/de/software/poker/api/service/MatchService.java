@@ -8,14 +8,17 @@ import engenharia.de.software.poker.api.model.entity.Match;
 import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
+import engenharia.de.software.poker.api.model.enums.RoundStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
+import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +28,7 @@ public class MatchService {
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final CardDistributionService cardDistributionService;
+    private final PokerRoundRepository pokerRoundRepository;
 
     // Implementação da US10 - Entrada em uma partida
     @Transactional
@@ -65,12 +69,7 @@ public class MatchService {
 
         match.validateCanStart();
 
-        if (match.getCreator() == null
-                || !match.getCreator().getId().equals(requestingPlayerId)
-                || match.getCreator().getMatch() == null
-                || !match.getCreator().getMatch().getId().equals(matchId)) {
-            throw new UnauthorizedActionException("Only the match creator can start the match.");
-        }
+        validateCreator(match, matchId, requestingPlayerId);
 
         PokerTable table = match.getPokerTable();
 
@@ -82,6 +81,31 @@ public class MatchService {
         Match savedMatch = matchRepository.save(match);
         cardDistributionService.createAndDistributeInitialRound(savedMatch); // <-- Aciona a US13 ao iniciar a partida
         return new ApiResponse(true, "Match started and cards distributed successfully.");
+    }
+
+    @Transactional
+    public ApiResponse finishMatch(Long matchId, Long requestingPlayerId) {
+        Match match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
+
+        match.validateCanFinish();
+        validateCreator(match, matchId, requestingPlayerId);
+        if (!pokerRoundRepository.existsByMatchId(matchId)
+                || pokerRoundRepository.existsByMatchIdAndStatusNot(matchId, RoundStatus.FINALIZADA)) {
+            throw new InvalidMatchStateException("All match rounds must be finished before the match can finish.");
+        }
+
+        match.finish();
+        matchRepository.save(match);
+        return new ApiResponse(true, "Match finished successfully.");
+    }
+
+    private void validateCreator(Match match, Long matchId, Long requestingPlayerId) {
+        Player creator = match.getCreator();
+        if (creator == null || !Objects.equals(creator.getId(), requestingPlayerId)
+                || creator.getMatch() == null || !Objects.equals(creator.getMatch().getId(), matchId)) {
+            throw new UnauthorizedActionException("Only the match creator can change the match state.");
+        }
     }
 
     

@@ -8,29 +8,31 @@ import lombok.*;
 @Table(name = "matches")
 @NoArgsConstructor
 @AllArgsConstructor
-@Data
+@Getter
 public class Match {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    private MatchStatus state;
+    private MatchStatus state = MatchStatus.WAITING_PLAYERS;
 
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "table_id", referencedColumnName = "id")
+    @Setter
     private PokerTable pokerTable;
 
     @ManyToOne
     @JoinColumn(name = "creator_id")
+    @Setter
     private Player creator;
 
     public void start() {
-        currentState().start(this);
+        state = currentState().start();
     }
 
     public void finish() {
-        currentState().finish(this);
+        state = currentState().finish();
     }
 
     public void validateCanJoin() {
@@ -39,6 +41,10 @@ public class Match {
 
     public void validateCanStart() {
         currentState().validateCanStart();
+    }
+
+    public void validateCanFinish() {
+        currentState().validateCanFinish();
     }
 
     private MatchState currentState() {

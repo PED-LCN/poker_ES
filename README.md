@@ -136,6 +136,16 @@ POST http://localhost:8081/poker/1/iniciar?idJogador=1
 
 O sucesso retorna `200 OK` com `{"success":true,"message":"Match started and cards distributed successfully."}`. Criador incorreto retorna `403`; jogadores insuficientes, `422`; partida já iniciada, `409`; partida inexistente, `404`. O início cria a primeira rodada e distribui duas cartas a cada participante.
 
+### Finalizar uma partida
+
+Depois que todas as rodadas da partida estiverem `FINALIZADA`, o criador pode encerrar a partida usando seu `playerId`:
+
+```http
+POST http://localhost:8081/poker/1/finalizar?idJogador=1
+```
+
+O sucesso devolve `200 OK` e muda o estado da partida para `FINISHED`. Uma partida em espera, sem rodadas ou com rodada ainda em andamento não pode ser finalizada. A finalização das rodadas deve ocorrer antes dessa chamada.
+
 ### Cartas da rodada — US13
 
 A distribuição inicial ocorre automaticamente ao iniciar a partida. Para consultar as duas cartas de um jogador da rodada:

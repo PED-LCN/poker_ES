@@ -10,6 +10,5 @@ public final class InProgressState implements MatchState {
     @Override public void validateCanStart() {
         throw new InvalidMatchStateException("Match is already in progress or finished.");
     }
-    @Override public void start(Match match) { validateCanStart(); }
-    @Override public void finish(Match match) { match.setState(MatchStatus.FINISHED); }
+    @Override public void validateCanFinish() { }
 }

@@ -13,6 +13,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class MatchStateTest {
 
     @Test
+    void newMatchStartsWaitingForPlayers() {
+        assertEquals(MatchStatus.WAITING_PLAYERS, new Match().getState());
+    }
+
+    @Test
     void waitingMatchAllowsJoiningAndCanStart() {
         Match match = matchIn(MatchStatus.WAITING_PLAYERS);
 
