@@ -162,6 +162,14 @@ Exemplo de resposta `200 OK`:
 
 `POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuição; tentar distribuir novamente retorna `409`. O identificador da rodada não é devolvido pela resposta de início nesta versão.
 
+Para marcar uma rodada como concluída e permitir o encerramento da partida, o criador envia:
+
+```http
+POST http://localhost:8081/poker/rodadas/1/concluir?idJogador=1
+```
+
+A operação exige que as cartas já tenham sido distribuídas e que o solicitante seja o criador da partida. Ela muda o estado da rodada para `FINALIZADA`; uma rodada já finalizada não pode ser concluída novamente.
+
 ## Escopo atual
 
 Ainda não há endpoints para criar partidas/mesas ou novas rodadas, nem para autenticar usuários. Por isso, o fluxo completo não pode ser iniciado apenas pelas rotas públicas: é preciso ter uma partida e seu criador previamente cadastrados no banco. A consulta de cartas recebe o `playerId` na URL e ainda não verifica a identidade de quem faz a requisição.
