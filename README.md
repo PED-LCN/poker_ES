@@ -152,6 +152,14 @@ Exemplo de resposta `200 OK`:
 
 `POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuição; tentar distribuir novamente retorna `409`. O identificador da rodada não é devolvido pela resposta de início nesta versão.
 
+Para encerrar uma rodada em andamento e revelar automaticamente as cinco cartas comunitárias do baralho restante:
+
+```http
+POST http://localhost:8081/poker/rodadas/1/finalizar
+```
+
+A resposta informa os jogadores vencedores, a categoria da melhor mão, os pontos de desempate e as cartas comunitárias reveladas. O cálculo considera a melhor combinação de cinco entre as duas cartas fechadas de cada jogador e as cinco comunitárias, seguindo as categorias padrão do Texas Hold'em. Empates retornam todos os vencedores; a rodada e as cartas comunitárias ficam persistidas. Uma rodada finalizada não pode ser finalizada novamente.
+
 ## Escopo atual
 
 Ainda não há endpoints para criar partidas/mesas ou novas rodadas, nem para autenticar usuários. Por isso, o fluxo completo não pode ser iniciado apenas pelas rotas públicas: é preciso ter uma partida e seu criador previamente cadastrados no banco. A consulta de cartas recebe o `playerId` na URL e ainda não verifica a identidade de quem faz a requisição.

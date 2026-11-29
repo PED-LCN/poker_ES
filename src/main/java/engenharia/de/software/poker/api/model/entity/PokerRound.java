@@ -1,6 +1,7 @@
 package engenharia.de.software.poker.api.model.entity;
 
 import engenharia.de.software.poker.api.model.enums.RoundStatus;
+import engenharia.de.software.poker.api.model.enums.HandCategory;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -52,4 +53,20 @@ public class PokerRound {
     @OrderBy("deckPosition ASC")
     @Builder.Default
     private List<RemainingDeckCard> remainingDeck = new ArrayList<>();
+
+    @OneToMany(mappedBy = "round", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("boardOrder ASC")
+    @Builder.Default
+    private List<CommunityCard> communityCards = new ArrayList<>();
+
+    @OneToMany(mappedBy = "round", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<RoundWinner> winners = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "winning_hand_category", length = 20)
+    private HandCategory winningHandCategory;
+
+    @Column(name = "winning_points")
+    private Long winningPoints;
 }
