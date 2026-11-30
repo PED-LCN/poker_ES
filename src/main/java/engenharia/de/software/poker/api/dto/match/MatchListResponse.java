@@ -1,11 +1,11 @@
 package engenharia.de.software.poker.api.dto.match;
 
 import engenharia.de.software.poker.api.model.entity.Match;
-import engenharia.de.software.poker.api.model.entity.MatchState;
+import engenharia.de.software.poker.api.model.entity.MatchStatus;
 
 public record MatchListResponse(
         Long matchId,
-        MatchState state,
+        MatchStatus state,
         int currentPlayers,
         Integer maxPlayers,
         Long creatorId

@@ -29,6 +29,12 @@ public class MatchController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{idPartida}/finalizar")
+    public ResponseEntity<ApiResponse> finishMatch(@PathVariable("idPartida") Long matchId,
+                                                    @RequestParam("idJogador") Long playerId) {
+        return ResponseEntity.ok(matchService.finishMatch(matchId, playerId));
+    }
+
     @GetMapping("/partidasAbertas")
     public ResponseEntity<List<MatchListResponse>> listarPartidasDisponiveis() {
         List<MatchListResponse> partidas = matchService.listarPartidasDisponiveis();

@@ -2,7 +2,9 @@ package engenharia.de.software.poker.api.controller;
 
 import engenharia.de.software.poker.api.dto.card.PlayerHoleCardsResponse;
 import engenharia.de.software.poker.api.dto.card.RoundDealResponse;
+import engenharia.de.software.poker.api.dto.match.ApiResponse;
 import engenharia.de.software.poker.api.service.CardDistributionService;
+import engenharia.de.software.poker.api.service.PokerRoundService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +15,13 @@ import org.springframework.web.bind.annotation.*;
 public class RoundCardController {
 
     private final CardDistributionService cardDistributionService;
+    private final PokerRoundService pokerRoundService;
+
+    @PostMapping("/{idRodada}/concluir")
+    public ResponseEntity<ApiResponse> finishRound(@PathVariable Long idRodada,
+                                                    @RequestParam("idJogador") Long playerId) {
+        return ResponseEntity.ok(pokerRoundService.finishRound(idRodada, playerId));
+    }
 
     @PostMapping("/{idRodada}/distribuir")
     public ResponseEntity<RoundDealResponse> distributeCards(@PathVariable Long idRodada) {

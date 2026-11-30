@@ -55,7 +55,7 @@ class CardDistributionServiceTest {
         table.setMaxPlayers(9);
         table.setMinPlayersToStart(2);
 
-        Match match = new Match(10L, MatchState.IN_PROGRESS, table, player1);
+        Match match = new Match(10L, MatchStatus.IN_PROGRESS, table, player1);
 
         validRound = PokerRound.builder()
                 .id(100L)

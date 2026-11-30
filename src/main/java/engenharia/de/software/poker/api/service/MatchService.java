@@ -5,17 +5,20 @@ import engenharia.de.software.poker.api.dto.match.MatchEntryResponse;
 import engenharia.de.software.poker.api.dto.match.MatchListResponse;
 import engenharia.de.software.poker.api.exception.*;
 import engenharia.de.software.poker.api.model.entity.Match;
-import engenharia.de.software.poker.api.model.entity.MatchState;
+import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
+import engenharia.de.software.poker.api.model.enums.RoundStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
+import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +28,7 @@ public class MatchService {
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final CardDistributionService cardDistributionService;
+    private final PokerRoundRepository pokerRoundRepository;
 
     // Implementação da US10 - Entrada em uma partida
     @Transactional
@@ -32,9 +36,7 @@ public class MatchService {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
 
-        if (match.getState() != MatchState.WAITING_PLAYERS) {
-            throw new MatchAlreadyStartedException("Cannot join. The match has already started or finished.");
-        }
+        match.validateCanJoin();
 
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
@@ -65,16 +67,9 @@ public class MatchService {
         Match match = matchRepository.findById(matchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
 
-        if (match.getState() != MatchState.WAITING_PLAYERS) {
-            throw new InvalidMatchStateException("Match is already in progress or finished.");
-        }
+        match.validateCanStart();
 
-        if (match.getCreator() == null
-                || !match.getCreator().getId().equals(requestingPlayerId)
-                || match.getCreator().getMatch() == null
-                || !match.getCreator().getMatch().getId().equals(matchId)) {
-            throw new UnauthorizedActionException("Only the match creator can start the match.");
-        }
+        validateCreator(match, matchId, requestingPlayerId);
 
         PokerTable table = match.getPokerTable();
 
@@ -88,10 +83,35 @@ public class MatchService {
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
 
+    @Transactional
+    public ApiResponse finishMatch(Long matchId, Long requestingPlayerId) {
+        Match match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
+
+        match.validateCanFinish();
+        validateCreator(match, matchId, requestingPlayerId);
+        if (!pokerRoundRepository.existsByMatchId(matchId)
+                || pokerRoundRepository.existsByMatchIdAndStatusNot(matchId, RoundStatus.FINALIZADA)) {
+            throw new InvalidMatchStateException("All match rounds must be finished before the match can finish.");
+        }
+
+        match.finish();
+        matchRepository.save(match);
+        return new ApiResponse(true, "Match finished successfully.");
+    }
+
+    private void validateCreator(Match match, Long matchId, Long requestingPlayerId) {
+        Player creator = match.getCreator();
+        if (creator == null || !Objects.equals(creator.getId(), requestingPlayerId)
+                || creator.getMatch() == null || !Objects.equals(creator.getMatch().getId(), matchId)) {
+            throw new UnauthorizedActionException("Only the match creator can change the match state.");
+        }
+    }
+
     
     @Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
-        List<Match> matches = matchRepository.findByState(MatchState.WAITING_PLAYERS);
+        List<Match> matches = matchRepository.findByState(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
                 .filter(match -> match.getPokerTable() != null && match.getPokerTable().isAvailable())
                 .map(MatchListResponse::fromEntity)
