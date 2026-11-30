@@ -25,8 +25,10 @@ public class PokerRoundService {
         if (round.getStatus() != RoundStatus.EM_ANDAMENTO || !round.isCardsDealt()) {
             throw new InvalidMatchStateException("Only a round with dealt cards can be finished.");
         }
-        if (round.getMatch() == null || round.getMatch().getCreator() == null
-                || !Objects.equals(round.getMatch().getCreator().getId(), requestingPlayerId)) {
+if (round.getMatch() == null || round.getMatch().getCreator() == null
+                || !Objects.equals(round.getMatch().getCreator().getId(), requestingPlayerId)
+                || round.getMatch().getCreator().getMatch() == null
+                || !Objects.equals(round.getMatch().getCreator().getMatch().getId(), round.getMatch().getId())) {
             throw new UnauthorizedActionException("Only the match creator can finish a round.");
         }
 
