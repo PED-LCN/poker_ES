@@ -10,11 +10,11 @@ import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
 import engenharia.de.software.poker.api.model.enums.RoundStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
-import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
-@RequiredArgsConstructor
 public class MatchService {
 
     private final MatchRepository matchRepository;
@@ -32,7 +31,30 @@ public class MatchService {
     private final CardDistributionService cardDistributionService;
     private final PokerRoundRepository pokerRoundRepository;
 
-    // Implementação da US10 - Entrada em uma partida
+    public MatchService(MatchRepository matchRepository,
+                        PlayerRepository playerRepository,
+                        UserRepository userRepository,
+                        CardDistributionService cardDistributionService,
+                        PokerRoundRepository pokerRoundRepository) {
+        this(matchRepository, new MatchRepositoryCacheProxy(matchRepository), playerRepository,
+                userRepository, cardDistributionService, pokerRoundRepository);
+    }
+
+    @Autowired
+    public MatchService(MatchRepository matchRepository,
+                        MatchRepositoryCacheProxy matchRepositoryCacheProxy,
+                        PlayerRepository playerRepository,
+                        UserRepository userRepository,
+                        CardDistributionService cardDistributionService,
+                        PokerRoundRepository pokerRoundRepository) {
+        this.matchRepository = matchRepository;
+        this.matchRepositoryCacheProxy = matchRepositoryCacheProxy;
+        this.playerRepository = playerRepository;
+        this.userRepository = userRepository;
+        this.cardDistributionService = cardDistributionService;
+        this.pokerRoundRepository = pokerRoundRepository;
+    }
+
     @Transactional
     public MatchEntryResponse joinMatch(Long matchId, Long userId) {
         Match match = matchRepository.findById(matchId)
@@ -63,7 +85,6 @@ public class MatchService {
         return new MatchEntryResponse(true, "Player successfully joined the match.", matchId, player.getId());
     }
 
-    // Implementação da US12 - Início de uma partida
     @Transactional
     public ApiResponse startMatch(Long matchId, Long requestingPlayerId) {
         Match match = matchRepository.findById(matchId)
@@ -81,7 +102,7 @@ public class MatchService {
 
         match.start();
         Match savedMatch = matchRepository.save(match);
-        cardDistributionService.createAndDistributeInitialRound(savedMatch); // <-- Aciona a US13 ao iniciar a partida
+        cardDistributionService.createAndDistributeInitialRound(savedMatch);
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
 
@@ -110,8 +131,7 @@ public class MatchService {
         }
     }
 
-    
-@Transactional(readOnly = true)
+    @Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
         List<Match> matches = matchRepositoryCacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
