@@ -10,6 +10,7 @@ import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
 import engenharia.de.software.poker.api.model.enums.RoundStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
+import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
@@ -25,6 +26,7 @@ import java.util.Objects;
 public class MatchService {
 
     private final MatchRepository matchRepository;
+    private final MatchRepositoryCacheProxy matchRepositoryCacheProxy;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final CardDistributionService cardDistributionService;
@@ -109,11 +111,10 @@ public class MatchService {
     }
 
     
-    @Transactional(readOnly = true)
+@Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
-        List<Match> matches = matchRepository.findByState(MatchStatus.WAITING_PLAYERS);
+        List<Match> matches = matchRepositoryCacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
-                .filter(match -> match.getPokerTable() != null && match.getPokerTable().isAvailable())
                 .map(MatchListResponse::fromEntity)
                 .toList();
     }
