@@ -12,11 +12,14 @@ import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
+import engenharia.de.software.poker.api.repository.proxy.AvailableMatchesProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Optional;
 
@@ -30,12 +33,13 @@ class MatchServiceStateTest {
     @Mock UserRepository userRepository;
     @Mock CardDistributionService cardDistributionService;
     @Mock PokerRoundRepository pokerRoundRepository;
+    @Mock AvailableMatchesProvider availableMatchesProvider;
     private MatchService service;
 
     @BeforeEach
     void setUp() {
-        service = new MatchService(matchRepository, playerRepository, userRepository,
-                cardDistributionService, pokerRoundRepository);
+        service = new MatchService(matchRepository, availableMatchesProvider, playerRepository,
+                userRepository, cardDistributionService, pokerRoundRepository);
     }
 
     @Test
@@ -49,6 +53,26 @@ class MatchServiceStateTest {
         assertTrue(result.success());
         assertEquals(MatchStatus.IN_PROGRESS, match.getState());
         verify(cardDistributionService).createAndDistributeInitialRound(match);
+    }
+
+    @Test
+    void startDefersAvailableMatchesCacheInvalidationUntilTransactionCommits() {
+        Match match = matchIn(MatchStatus.WAITING_PLAYERS);
+        when(matchRepository.findById(3L)).thenReturn(Optional.of(match));
+        when(matchRepository.save(match)).thenReturn(match);
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            service.startMatch(3L, 10L);
+
+            verify(availableMatchesProvider, never()).invalidateCache();
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(availableMatchesProvider).invalidateCache();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -73,6 +97,27 @@ class MatchServiceStateTest {
         assertTrue(result.success());
         assertEquals(MatchStatus.FINISHED, match.getState());
         verify(matchRepository).save(match);
+    }
+
+    @Test
+    void finishingMatchDefersAvailableMatchesCacheInvalidationUntilTransactionCommits() {
+        Match match = matchIn(MatchStatus.IN_PROGRESS);
+        when(matchRepository.findById(3L)).thenReturn(Optional.of(match));
+        when(pokerRoundRepository.existsByMatchId(3L)).thenReturn(true);
+        when(pokerRoundRepository.existsByMatchIdAndStatusNot(3L, RoundStatus.FINALIZADA)).thenReturn(false);
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            service.finishMatch(3L, 10L);
+
+            verify(availableMatchesProvider, never()).invalidateCache();
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(availableMatchesProvider).invalidateCache();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

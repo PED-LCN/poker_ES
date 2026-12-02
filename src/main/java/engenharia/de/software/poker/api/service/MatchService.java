@@ -13,24 +13,52 @@ import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import engenharia.de.software.poker.api.repository.proxy.AvailableMatchesProvider;
+import engenharia.de.software.poker.api.repository.proxy.JpaAvailableMatchesProvider;
+import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Objects;
 
 @Service
-@RequiredArgsConstructor
 public class MatchService {
 
     private final MatchRepository matchRepository;
+    private final AvailableMatchesProvider availableMatchesProvider;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final CardDistributionService cardDistributionService;
     private final PokerRoundRepository pokerRoundRepository;
 
-    // Implementação da US10 - Entrada em uma partida
+    public MatchService(MatchRepository matchRepository,
+                        PlayerRepository playerRepository,
+                        UserRepository userRepository,
+                        CardDistributionService cardDistributionService,
+                        PokerRoundRepository pokerRoundRepository) {
+        this(matchRepository, new MatchRepositoryCacheProxy(new JpaAvailableMatchesProvider(matchRepository)), playerRepository,
+                userRepository, cardDistributionService, pokerRoundRepository);
+    }
+
+    @Autowired
+    public MatchService(MatchRepository matchRepository,
+                        AvailableMatchesProvider availableMatchesProvider,
+                        PlayerRepository playerRepository,
+                        UserRepository userRepository,
+                        CardDistributionService cardDistributionService,
+                        PokerRoundRepository pokerRoundRepository) {
+        this.matchRepository = matchRepository;
+        this.availableMatchesProvider = availableMatchesProvider;
+        this.playerRepository = playerRepository;
+        this.userRepository = userRepository;
+        this.cardDistributionService = cardDistributionService;
+        this.pokerRoundRepository = pokerRoundRepository;
+    }
+
     @Transactional
     public MatchEntryResponse joinMatch(Long matchId, Long userId) {
         Match match = matchRepository.findById(matchId)
@@ -57,11 +85,11 @@ public class MatchService {
         player = playerRepository.save(player);
         table.addPlayer(player);
         matchRepository.save(match);
+        invalidateAvailableMatchesAfterCommit();
 
         return new MatchEntryResponse(true, "Player successfully joined the match.", matchId, player.getId());
     }
 
-    // Implementação da US12 - Início de uma partida
     @Transactional
     public ApiResponse startMatch(Long matchId, Long requestingPlayerId) {
         Match match = matchRepository.findById(matchId)
@@ -79,7 +107,8 @@ public class MatchService {
 
         match.start();
         Match savedMatch = matchRepository.save(match);
-        cardDistributionService.createAndDistributeInitialRound(savedMatch); // <-- Aciona a US13 ao iniciar a partida
+        cardDistributionService.createAndDistributeInitialRound(savedMatch);
+        invalidateAvailableMatchesAfterCommit();
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
 
@@ -97,6 +126,7 @@ public class MatchService {
 
         match.finish();
         matchRepository.save(match);
+        invalidateAvailableMatchesAfterCommit();
         return new ApiResponse(true, "Match finished successfully.");
     }
 
@@ -108,12 +138,24 @@ public class MatchService {
         }
     }
 
-    
+    private void invalidateAvailableMatchesAfterCommit() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            availableMatchesProvider.invalidateCache();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                availableMatchesProvider.invalidateCache();
+            }
+        });
+    }
+
     @Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
-        List<Match> matches = matchRepository.findByState(MatchStatus.WAITING_PLAYERS);
+        List<Match> matches = availableMatchesProvider.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
-                .filter(match -> match.getPokerTable() != null && match.getPokerTable().isAvailable())
                 .map(MatchListResponse::fromEntity)
                 .toList();
     }
