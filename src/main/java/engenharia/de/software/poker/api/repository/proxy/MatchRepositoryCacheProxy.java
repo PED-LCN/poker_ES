@@ -4,49 +4,50 @@ import engenharia.de.software.poker.api.model.entity.Match;
 import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Primary;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
-public class MatchRepositoryCacheProxy {
+@Primary
+public class MatchRepositoryCacheProxy implements AvailableMatchesProvider {
 
     private static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
-    private final MatchRepository realRepository;
+    private final AvailableMatchesProvider realProvider;
     private final Clock clock;
+    private final Map<MatchStatus, CacheEntry> cache = new EnumMap<>(MatchStatus.class);
+    private record CacheEntry(List<Match> matches, Instant fetchedAt) { }
 
-    private List<Match> cachedAvailableMatches;
-    private Instant lastFetchTime;
-
-    public MatchRepositoryCacheProxy(MatchRepository realRepository) {
-        this(realRepository, Clock.systemUTC());
+    public MatchRepositoryCacheProxy(AvailableMatchesProvider realProvider) {
+        this(realProvider, Clock.systemUTC());
     }
 
-    public MatchRepositoryCacheProxy(MatchRepository realRepository, Clock clock) {
-        this.realRepository = realRepository;
+    public MatchRepositoryCacheProxy(AvailableMatchesProvider realProvider, Clock clock) {
+        this.realProvider = realProvider;
         this.clock = clock;
     }
 
-    public List<Match> findAvailableMatches(MatchStatus status) {
+    @Override
+    public synchronized List<Match> findAvailableMatches(MatchStatus status) {
         Instant now = clock.instant();
-        if (cachedAvailableMatches != null && lastFetchTime != null
-                && Duration.between(lastFetchTime, now).compareTo(CACHE_TTL) < 0) {
-            return cachedAvailableMatches;
+        CacheEntry cached = cache.get(status);
+        if (cached != null && Duration.between(cached.fetchedAt(), now).compareTo(CACHE_TTL) < 0) {
+            return cached.matches();
         }
 
-        List<Match> matches = realRepository.findByState(status);
-        cachedAvailableMatches = matches.stream()
-                .filter(match -> match.getPokerTable() != null && match.getPokerTable().isAvailable())
-                .toList();
-        lastFetchTime = now;
-        return cachedAvailableMatches;
+        List<Match> matches = List.copyOf(realProvider.findAvailableMatches(status));
+        cache.put(status, new CacheEntry(matches, now));
+        return matches;
     }
 
-    public void invalidarCache() {
-        this.cachedAvailableMatches = null;
-        this.lastFetchTime = null;
+    @Override
+    public synchronized void invalidateCache() {
+        cache.clear();
     }
 }

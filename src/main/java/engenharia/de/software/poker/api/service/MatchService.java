@@ -13,6 +13,8 @@ import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
 import engenharia.de.software.poker.api.repository.UserRepository;
+import engenharia.de.software.poker.api.repository.proxy.AvailableMatchesProvider;
+import engenharia.de.software.poker.api.repository.proxy.JpaAvailableMatchesProvider;
 import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,7 +27,7 @@ import java.util.Objects;
 public class MatchService {
 
     private final MatchRepository matchRepository;
-    private final MatchRepositoryCacheProxy matchRepositoryCacheProxy;
+    private final AvailableMatchesProvider availableMatchesProvider;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final CardDistributionService cardDistributionService;
@@ -36,19 +38,19 @@ public class MatchService {
                         UserRepository userRepository,
                         CardDistributionService cardDistributionService,
                         PokerRoundRepository pokerRoundRepository) {
-        this(matchRepository, new MatchRepositoryCacheProxy(matchRepository), playerRepository,
+        this(matchRepository, new MatchRepositoryCacheProxy(new JpaAvailableMatchesProvider(matchRepository)), playerRepository,
                 userRepository, cardDistributionService, pokerRoundRepository);
     }
 
     @Autowired
     public MatchService(MatchRepository matchRepository,
-                        MatchRepositoryCacheProxy matchRepositoryCacheProxy,
+                        AvailableMatchesProvider availableMatchesProvider,
                         PlayerRepository playerRepository,
                         UserRepository userRepository,
                         CardDistributionService cardDistributionService,
                         PokerRoundRepository pokerRoundRepository) {
         this.matchRepository = matchRepository;
-        this.matchRepositoryCacheProxy = matchRepositoryCacheProxy;
+        this.availableMatchesProvider = availableMatchesProvider;
         this.playerRepository = playerRepository;
         this.userRepository = userRepository;
         this.cardDistributionService = cardDistributionService;
@@ -81,6 +83,7 @@ public class MatchService {
         player = playerRepository.save(player);
         table.addPlayer(player);
         matchRepository.save(match);
+        availableMatchesProvider.invalidateCache();
 
         return new MatchEntryResponse(true, "Player successfully joined the match.", matchId, player.getId());
     }
@@ -103,6 +106,7 @@ public class MatchService {
         match.start();
         Match savedMatch = matchRepository.save(match);
         cardDistributionService.createAndDistributeInitialRound(savedMatch);
+        availableMatchesProvider.invalidateCache();
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
 
@@ -133,7 +137,7 @@ public class MatchService {
 
     @Transactional(readOnly = true)
     public List<MatchListResponse> listarPartidasDisponiveis() {
-        List<Match> matches = matchRepositoryCacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
+        List<Match> matches = availableMatchesProvider.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
         return matches.stream()
                 .map(MatchListResponse::fromEntity)
                 .toList();
