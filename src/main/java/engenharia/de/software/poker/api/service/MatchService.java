@@ -19,6 +19,8 @@ import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCachePro
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Objects;
@@ -83,7 +85,7 @@ public class MatchService {
         player = playerRepository.save(player);
         table.addPlayer(player);
         matchRepository.save(match);
-        availableMatchesProvider.invalidateCache();
+        invalidateAvailableMatchesAfterCommit();
 
         return new MatchEntryResponse(true, "Player successfully joined the match.", matchId, player.getId());
     }
@@ -106,7 +108,7 @@ public class MatchService {
         match.start();
         Match savedMatch = matchRepository.save(match);
         cardDistributionService.createAndDistributeInitialRound(savedMatch);
-        availableMatchesProvider.invalidateCache();
+        invalidateAvailableMatchesAfterCommit();
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
 
@@ -133,6 +135,20 @@ public class MatchService {
                 || creator.getMatch() == null || !Objects.equals(creator.getMatch().getId(), matchId)) {
             throw new UnauthorizedActionException("Only the match creator can change the match state.");
         }
+    }
+
+    private void invalidateAvailableMatchesAfterCommit() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            availableMatchesProvider.invalidateCache();
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                availableMatchesProvider.invalidateCache();
+            }
+        });
     }
 
     @Transactional(readOnly = true)
