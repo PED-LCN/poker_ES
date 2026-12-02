@@ -100,6 +100,27 @@ class MatchServiceStateTest {
     }
 
     @Test
+    void finishingMatchDefersAvailableMatchesCacheInvalidationUntilTransactionCommits() {
+        Match match = matchIn(MatchStatus.IN_PROGRESS);
+        when(matchRepository.findById(3L)).thenReturn(Optional.of(match));
+        when(pokerRoundRepository.existsByMatchId(3L)).thenReturn(true);
+        when(pokerRoundRepository.existsByMatchIdAndStatusNot(3L, RoundStatus.FINALIZADA)).thenReturn(false);
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            service.finishMatch(3L, 10L);
+
+            verify(availableMatchesProvider, never()).invalidateCache();
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(availableMatchesProvider).invalidateCache();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
     void cannotFinishWhileAnyRoundIsStillInProgress() {
         Match match = matchIn(MatchStatus.IN_PROGRESS);
         when(matchRepository.findById(3L)).thenReturn(Optional.of(match));

@@ -126,6 +126,7 @@ public class MatchService {
 
         match.finish();
         matchRepository.save(match);
+        invalidateAvailableMatchesAfterCommit();
         return new ApiResponse(true, "Match finished successfully.");
     }
 
