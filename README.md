@@ -183,3 +183,13 @@ A operaÃ§Ã£o exige que as cartas jÃ¡ tenham sido distribuÃ­das e que o solicitan
 ## Escopo atual
 
 Ainda nÃ£o hÃ¡ endpoints para criar partidas/mesas ou novas rodadas, nem para autenticar usuÃ¡rios. Por isso, o fluxo completo nÃ£o pode ser iniciado apenas pelas rotas pÃºblicas: Ã© preciso ter uma partida e seu criador previamente cadastrados no banco. A consulta de cartas recebe o `playerId` na URL e ainda nÃ£o verifica a identidade de quem faz a requisiÃ§Ã£o.
+
+
+## Pontuação por Strategy
+`POST /poker/rodadas/{idRodada}/finalizar?idJogador={criador}` conclui a rodada,
+revela cinco cartas comunitárias e retorna vencedores, categoria e pontos de desempate.
+Usa a melhor combinação de cinco entre sete cartas; empates retornam todos os vencedores.
+A rota `/concluir` permanece compatível e também calcula o resultado.
+A finalização exige o criador associado à partida e cartas distribuídas.
+Um bloqueio pessimista serializa finalizações da mesma rodada na transação.
+O identificador informado ainda não substitui autenticação de usuário.
