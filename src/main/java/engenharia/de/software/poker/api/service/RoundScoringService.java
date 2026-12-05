@@ -20,10 +20,18 @@ public class RoundScoringService {
     private final HandScoringStrategy scoringStrategy;
 
     @Transactional
-    public RoundResultResponse finishRound(Long roundId) {
-        PokerRound round = roundRepository.findById(roundId)
+    public RoundResultResponse finishRound(Long roundId, Long requestingPlayerId) {
+        PokerRound round = roundRepository.findForUpdateById(roundId)
                 .orElseThrow(() -> new ResourceNotFoundException("Round not found."));
-        if (round.getStatus() != RoundStatus.EM_ANDAMENTO || !round.getCommunityCards().isEmpty()) {
+        Match match = round.getMatch();
+        if (match == null || match.getCreator() == null
+                || !Objects.equals(match.getCreator().getId(), requestingPlayerId)
+                || match.getCreator().getMatch() == null
+                || !Objects.equals(match.getCreator().getMatch().getId(), match.getId())) {
+            throw new engenharia.de.software.poker.api.exception.UnauthorizedActionException(
+                    "Only the match creator can finish a round.");
+        }
+        if (!round.isCardsDealt() || round.getStatus() != RoundStatus.EM_ANDAMENTO || !round.getCommunityCards().isEmpty()) {
             throw new InvalidMatchStateException("Only a round in progress without a board can be finalized.");
         }
         List<RoundParticipant> participants = round.getParticipants().stream()

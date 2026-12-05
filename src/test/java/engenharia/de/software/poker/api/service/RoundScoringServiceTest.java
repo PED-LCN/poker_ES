@@ -32,10 +32,10 @@ class RoundScoringServiceTest {
     @Test
     void finalizesRoundAndPersistsWinnerAndBoard() {
         PokerRound round = roundWithTwoPlayers();
-        when(roundRepository.findById(12L)).thenReturn(Optional.of(round));
+        when(roundRepository.findForUpdateById(12L)).thenReturn(Optional.of(round));
         when(roundRepository.save(round)).thenReturn(round);
 
-        var result = scoringService.finishRound(12L);
+        var result = scoringService.finishRound(12L, 1L);
 
         assertEquals(List.of(1L), result.winnerPlayerIds());
         assertEquals("FINALIZADA", result.status());
@@ -49,9 +49,9 @@ class RoundScoringServiceTest {
     void cannotFinalizeRoundTwice() {
         PokerRound round = roundWithTwoPlayers();
         round.setStatus(RoundStatus.FINALIZADA);
-        when(roundRepository.findById(12L)).thenReturn(Optional.of(round));
+        when(roundRepository.findForUpdateById(12L)).thenReturn(Optional.of(round));
 
-        assertThrows(InvalidMatchStateException.class, () -> scoringService.finishRound(12L));
+        assertThrows(InvalidMatchStateException.class, () -> scoringService.finishRound(12L, 1L));
         verify(roundRepository, never()).save(any());
     }
 
@@ -59,9 +59,9 @@ class RoundScoringServiceTest {
     void rejectsFinalizationWhenTheDeckHasFewerThanFiveCards() {
         PokerRound round = roundWithTwoPlayers();
         round.getRemainingDeck().clear();
-        when(roundRepository.findById(12L)).thenReturn(Optional.of(round));
+        when(roundRepository.findForUpdateById(12L)).thenReturn(Optional.of(round));
 
-        assertThrows(InvalidMatchStateException.class, () -> scoringService.finishRound(12L));
+        assertThrows(InvalidMatchStateException.class, () -> scoringService.finishRound(12L, 1L));
         verify(roundRepository, never()).save(any());
     }
 
@@ -74,12 +74,21 @@ class RoundScoringServiceTest {
         addRemainingCard(round, Rank.DAMA, Suit.COPAS, 3);
         addRemainingCard(round, Rank.REI, Suit.COPAS, 4);
         addRemainingCard(round, Rank.AS, Suit.COPAS, 5);
-        when(roundRepository.findById(12L)).thenReturn(Optional.of(round));
+        when(roundRepository.findForUpdateById(12L)).thenReturn(Optional.of(round));
         when(roundRepository.save(round)).thenReturn(round);
 
-        var result = scoringService.finishRound(12L);
+        var result = scoringService.finishRound(12L, 1L);
 
         assertEquals(List.of(1L, 2L), result.winnerPlayerIds());
+    }
+
+    @Test
+    void rejectsNonCreatorWithoutSaving() {
+        PokerRound round = roundWithTwoPlayers();
+        when(roundRepository.findForUpdateById(12L)).thenReturn(Optional.of(round));
+        assertThrows(engenharia.de.software.poker.api.exception.UnauthorizedActionException.class,
+                () -> scoringService.finishRound(12L, 2L));
+        verify(roundRepository, never()).save(any());
     }
 
     private PokerRound roundWithTwoPlayers() {
@@ -88,6 +97,10 @@ class RoundScoringServiceTest {
                 .communityCards(new ArrayList<>()).winners(new ArrayList<>()).build();
         Player first = new Player(1L);
         Player second = new Player(2L);
+        Match match = new Match(3L, MatchStatus.IN_PROGRESS, null, first);
+        first.setMatch(match);
+        round.setMatch(match);
+        round.setCardsDealt(true);
         round.getParticipants().add(RoundParticipant.builder().round(round).player(first).seatOrder(1).eligible(true).build());
         round.getParticipants().add(RoundParticipant.builder().round(round).player(second).seatOrder(2).eligible(true).build());
         addHoleCard(round, first, Rank.AS, Suit.PAUS, 1);

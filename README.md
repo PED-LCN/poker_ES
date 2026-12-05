@@ -110,6 +110,16 @@ Retorna `200 OK` com partidas em espera que ainda tenham vaga. Exemplo de item d
 
 `creatorId` é o identificador do `Player` criador da partida. Uma lista vazia é retornada como `[]`. Mesas cheias e partidas iniciadas não aparecem.
 
+### Criar partida
+
+Crie uma partida e sua mesa com `POST /poker/partidas`, informando o usuário criador e os limites da mesa:
+
+```json
+{"userId":1,"minPlayersToStart":2,"maxPlayers":9}
+```
+
+O endpoint retorna `201 Created` com `matchId` e `playerId` do criador. O criador já ocupa uma vaga e pode usar esse `playerId` para iniciar a partida. Os limites aceitos vão de 2 a 9 jogadores, e o mínimo não pode exceder o máximo. Usuário inexistente retorna `404`; dados inválidos retornam `400`.
+
 ### Entrar em uma partida — US10
 
 Use o `id` do **usuário** cadastrado em `idUsuario`:
@@ -136,6 +146,16 @@ POST http://localhost:8081/poker/1/iniciar?idJogador=1
 
 O sucesso retorna `200 OK` com `{"success":true,"message":"Match started and cards distributed successfully."}`. Criador incorreto retorna `403`; jogadores insuficientes, `422`; partida já iniciada, `409`; partida inexistente, `404`. O início cria a primeira rodada e distribui duas cartas a cada participante.
 
+### Finalizar uma partida
+
+Depois que todas as rodadas da partida estiverem `FINALIZADA`, o criador pode encerrar a partida usando seu `playerId`:
+
+```http
+POST http://localhost:8081/poker/1/finalizar?idJogador=1
+```
+
+O sucesso devolve `200 OK` e muda o estado da partida para `FINISHED`. Uma partida em espera, sem rodadas ou com rodada ainda em andamento não pode ser finalizada. A finalização das rodadas deve ocorrer antes dessa chamada.
+
 ### Cartas da rodada — US13
 
 A distribuição inicial ocorre automaticamente ao iniciar a partida. Para consultar as duas cartas de um jogador da rodada:
@@ -152,14 +172,24 @@ Exemplo de resposta `200 OK`:
 
 `POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuição; tentar distribuir novamente retorna `409`. O identificador da rodada não é devolvido pela resposta de início nesta versão.
 
-Para encerrar uma rodada em andamento e revelar automaticamente as cinco cartas comunitárias do baralho restante:
+Para marcar uma rodada como concluída e permitir o encerramento da partida, o criador envia:
 
 ```http
-POST http://localhost:8081/poker/rodadas/1/finalizar
+POST http://localhost:8081/poker/rodadas/1/concluir?idJogador=1
 ```
 
-A resposta informa os jogadores vencedores, a categoria da melhor mão, os pontos de desempate e as cartas comunitárias reveladas. O cálculo considera a melhor combinação de cinco entre as duas cartas fechadas de cada jogador e as cinco comunitárias, seguindo as categorias padrão do Texas Hold'em. Empates retornam todos os vencedores; a rodada e as cartas comunitárias ficam persistidas. Uma rodada finalizada não pode ser finalizada novamente.
+A operação exige que as cartas já tenham sido distribuídas e que o solicitante seja o criador da partida. Ela muda o estado da rodada para `FINALIZADA`; uma rodada já finalizada não pode ser concluída novamente.
 
 ## Escopo atual
 
 Ainda não há endpoints para criar partidas/mesas ou novas rodadas, nem para autenticar usuários. Por isso, o fluxo completo não pode ser iniciado apenas pelas rotas públicas: é preciso ter uma partida e seu criador previamente cadastrados no banco. A consulta de cartas recebe o `playerId` na URL e ainda não verifica a identidade de quem faz a requisição.
+
+
+## Pontua��o por Strategy
+`POST /poker/rodadas/{idRodada}/finalizar?idJogador={criador}` conclui a rodada,
+revela cinco cartas comunit�rias e retorna vencedores, categoria e pontos de desempate.
+Usa a melhor combina��o de cinco entre sete cartas; empates retornam todos os vencedores.
+A rota `/concluir` permanece compat�vel e tamb�m calcula o resultado.
+A finaliza��o exige o criador associado � partida e cartas distribu�das.
+Um bloqueio pessimista serializa finaliza��es da mesma rodada na transa��o.
+O identificador informado ainda n�o substitui autentica��o de usu�rio.
