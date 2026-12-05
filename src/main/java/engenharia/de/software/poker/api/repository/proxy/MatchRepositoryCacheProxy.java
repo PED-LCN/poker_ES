@@ -3,6 +3,7 @@ package engenharia.de.software.poker.api.repository.proxy;
 import engenharia.de.software.poker.api.model.entity.Match;
 import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.repository.MatchRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.context.annotation.Primary;
 
@@ -24,6 +25,7 @@ public class MatchRepositoryCacheProxy implements AvailableMatchesProvider {
     private final Map<MatchStatus, CacheEntry> cache = new EnumMap<>(MatchStatus.class);
     private record CacheEntry(List<Match> matches, Instant fetchedAt) { }
 
+    @Autowired
     public MatchRepositoryCacheProxy(AvailableMatchesProvider realProvider) {
         this(realProvider, Clock.systemUTC());
     }
