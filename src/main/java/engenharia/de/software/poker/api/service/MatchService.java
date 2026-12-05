@@ -9,6 +9,9 @@ import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
 import engenharia.de.software.poker.api.model.enums.RoundStatus;
+import engenharia.de.software.poker.api.observer.InitialCardDistributionObserver;
+import engenharia.de.software.poker.api.observer.MatchStartEventPublisher;
+import engenharia.de.software.poker.api.observer.MatchStartSubject;
 import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
@@ -32,16 +35,34 @@ public class MatchService {
     private final AvailableMatchesProvider availableMatchesProvider;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
-    private final CardDistributionService cardDistributionService;
     private final PokerRoundRepository pokerRoundRepository;
+    private final MatchStartSubject matchStartSubject;
 
     public MatchService(MatchRepository matchRepository,
                         PlayerRepository playerRepository,
                         UserRepository userRepository,
                         CardDistributionService cardDistributionService,
                         PokerRoundRepository pokerRoundRepository) {
-        this(matchRepository, new MatchRepositoryCacheProxy(new JpaAvailableMatchesProvider(matchRepository)), playerRepository,
-                userRepository, cardDistributionService, pokerRoundRepository);
+        this(matchRepository,
+                new MatchRepositoryCacheProxy(new JpaAvailableMatchesProvider(matchRepository)),
+                playerRepository,
+                userRepository,
+                pokerRoundRepository,
+                new MatchStartEventPublisher(List.of(new InitialCardDistributionObserver(cardDistributionService))));
+    }
+
+    public MatchService(MatchRepository matchRepository,
+                        AvailableMatchesProvider availableMatchesProvider,
+                        PlayerRepository playerRepository,
+                        UserRepository userRepository,
+                        CardDistributionService cardDistributionService,
+                        PokerRoundRepository pokerRoundRepository) {
+        this(matchRepository,
+                availableMatchesProvider,
+                playerRepository,
+                userRepository,
+                pokerRoundRepository,
+                new MatchStartEventPublisher(List.of(new InitialCardDistributionObserver(cardDistributionService))));
     }
 
     @Autowired
@@ -49,14 +70,14 @@ public class MatchService {
                         AvailableMatchesProvider availableMatchesProvider,
                         PlayerRepository playerRepository,
                         UserRepository userRepository,
-                        CardDistributionService cardDistributionService,
-                        PokerRoundRepository pokerRoundRepository) {
+                        PokerRoundRepository pokerRoundRepository,
+                        MatchStartSubject matchStartSubject) {
         this.matchRepository = matchRepository;
         this.availableMatchesProvider = availableMatchesProvider;
         this.playerRepository = playerRepository;
         this.userRepository = userRepository;
-        this.cardDistributionService = cardDistributionService;
         this.pokerRoundRepository = pokerRoundRepository;
+        this.matchStartSubject = matchStartSubject;
     }
 
     @Transactional
@@ -107,7 +128,7 @@ public class MatchService {
 
         match.start();
         Match savedMatch = matchRepository.save(match);
-        cardDistributionService.createAndDistributeInitialRound(savedMatch);
+        matchStartSubject.notifyMatchStarted(savedMatch);
         invalidateAvailableMatchesAfterCommit();
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }
