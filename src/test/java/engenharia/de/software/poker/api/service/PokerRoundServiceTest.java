@@ -73,7 +73,9 @@ class PokerRoundServiceTest {
     }
 
     private PokerRound roundIn(RoundStatus status, boolean dealt) {
-        Match match = new Match(3L, MatchStatus.IN_PROGRESS, null, new Player(10L));
+        Player creator = new Player(10L);
+        Match match = new Match(3L, MatchStatus.IN_PROGRESS, null, creator);
+        creator.setMatch(match);
         return PokerRound.builder().id(7L).match(match).status(status).cardsDealt(dealt).build();
     }
 }
