@@ -41,6 +41,14 @@ class TexasHoldemScoringStrategyTest {
         assertThrows(IllegalArgumentException.class, () -> strategy.evaluate(cards("AS_PAUS AS_PAUS TRES_PAUS QUATRO_OUROS CINCO_COPAS REI_PAUS DAMA_OUROS")));
     }
 
+    @Test
+    void pairTieUsesHighestKicker() {
+        var ace = strategy.evaluate(cards("OITO_PAUS OITO_OUROS AS_PAUS NOVE_OUROS SEIS_PAUS TRES_COPAS QUATRO_OUROS"));
+        var king = strategy.evaluate(cards("OITO_PAUS OITO_OUROS REI_PAUS NOVE_OUROS SEIS_PAUS TRES_COPAS QUATRO_OUROS"));
+        org.junit.jupiter.api.Assertions.assertTrue(ace.compareTo(king) > 0);
+        org.junit.jupiter.api.Assertions.assertTrue(ace.points() > king.points());
+    }
+
     private void assertCategory(HandCategory expected, List<PokerCard> cards) {
         assertEquals(expected, strategy.evaluate(cards).category());
     }
