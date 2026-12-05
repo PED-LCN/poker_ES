@@ -5,6 +5,7 @@ import engenharia.de.software.poker.api.model.entity.MatchStatus;
 import engenharia.de.software.poker.api.model.entity.Player;
 import engenharia.de.software.poker.api.model.entity.PokerTable;
 import engenharia.de.software.poker.api.model.entity.User;
+import engenharia.de.software.poker.api.dto.match.CreateMatchRequest;
 import engenharia.de.software.poker.api.repository.MatchRepository;
 import engenharia.de.software.poker.api.repository.PlayerRepository;
 import engenharia.de.software.poker.api.repository.PokerRoundRepository;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -92,6 +94,54 @@ class MatchCacheTransactionIntegrationTest {
         assertSame(cachedBeforeJoin, cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS));
         assertEquals(1, backingProvider.queryCount());
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM cache_test_matches", Integer.class));
+    }
+
+    @Test
+    void createMatchInvalidatesCacheAfterCommitAndReloadsCreatedMatch() {
+        List<Match> cachedBeforeCreate = cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
+        stubCreateMatchPersistence(77L);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            matchService.createMatch(new CreateMatchRequest(20L, 2, 6));
+            assertSame(cachedBeforeCreate, cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS));
+            assertEquals(1, backingProvider.queryCount());
+        });
+
+        List<Match> refreshed = cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
+        assertEquals(2, refreshed.size());
+        assertEquals(2, backingProvider.queryCount());
+    }
+
+    @Test
+    void rollbackOfCreateMatchKeepsCacheAndDatabaseSnapshotUnchanged() {
+        List<Match> cachedBeforeCreate = cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS);
+        stubCreateMatchPersistence(77L);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            matchService.createMatch(new CreateMatchRequest(20L, 2, 6));
+            status.setRollbackOnly();
+        });
+
+        assertSame(cachedBeforeCreate, cacheProxy.findAvailableMatches(MatchStatus.WAITING_PLAYERS));
+        assertEquals(1, backingProvider.queryCount());
+        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM cache_test_matches", Integer.class));
+    }
+
+    private void stubCreateMatchPersistence(long createdMatchId) {
+        when(matchRepository.save(any(Match.class))).thenAnswer(invocation -> {
+            Match match = invocation.getArgument(0);
+            if (match.getId() == null) {
+                ReflectionTestUtils.setField(match, "id", createdMatchId);
+                jdbcTemplate.update("INSERT INTO cache_test_matches (match_id, status) VALUES (?, ?)",
+                        createdMatchId, MatchStatus.WAITING_PLAYERS.name());
+            }
+            return match;
+        });
+        when(playerRepository.save(any(Player.class))).thenAnswer(invocation -> {
+            Player player = invocation.getArgument(0);
+            ReflectionTestUtils.setField(player, "id", 51L);
+            return player;
+        });
     }
 
     private Match matchIn(MatchStatus state) {

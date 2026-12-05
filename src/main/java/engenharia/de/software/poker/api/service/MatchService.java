@@ -1,6 +1,7 @@
 package engenharia.de.software.poker.api.service;
 
 import engenharia.de.software.poker.api.dto.match.ApiResponse;
+import engenharia.de.software.poker.api.dto.match.CreateMatchRequest;
 import engenharia.de.software.poker.api.dto.match.MatchEntryResponse;
 import engenharia.de.software.poker.api.dto.match.MatchListResponse;
 import engenharia.de.software.poker.api.exception.*;
@@ -57,6 +58,35 @@ public class MatchService {
         this.userRepository = userRepository;
         this.cardDistributionService = cardDistributionService;
         this.pokerRoundRepository = pokerRoundRepository;
+    }
+
+    @Transactional
+    public MatchEntryResponse createMatch(CreateMatchRequest request) {
+        if (request == null || request.userId() == null || request.minPlayersToStart() == null
+                || request.maxPlayers() == null || request.minPlayersToStart() < 2
+                || request.maxPlayers() < 2 || request.maxPlayers() > CardDistributionService.DEFAULT_MAX_PLAYERS
+                || request.minPlayersToStart() > request.maxPlayers()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Player limits must be between 2 and 9, and minimum cannot exceed maximum.");
+        }
+        var user = userRepository.findById(request.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        PokerTable table = new PokerTable();
+        table.setMinPlayersToStart(request.minPlayersToStart());
+        table.setMaxPlayers(request.maxPlayers());
+        Match match = new Match(null, MatchStatus.WAITING_PLAYERS, table, null);
+        table.setMatch(match);
+        match = matchRepository.save(match);
+        Player creator = new Player();
+        creator.setUser(user);
+        creator.setMatch(match);
+        creator = playerRepository.save(creator);
+        table.addPlayer(creator);
+        match.setCreator(creator);
+        matchRepository.save(match);
+        invalidateAvailableMatchesAfterCommit();
+        return new MatchEntryResponse(true, "Match created successfully.", match.getId(), creator.getId());
     }
 
     @Transactional
