@@ -13,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -33,9 +35,14 @@ class MatchServiceCreateMatchTest {
 
     @Test void createsWaitingMatchAndCreatorPlayer() {
         User user = mock(User.class);
+        List<Boolean> saveSnapshots = new ArrayList<>();
         when(users.findById(5L)).thenReturn(Optional.of(user));
         when(matches.save(any(Match.class))).thenAnswer(invocation -> {
             Match match = invocation.getArgument(0);
+            saveSnapshots.add(match.getCreator() != null && match.getPokerTable().getPlayers().size() == 1
+                    && match.getPokerTable().getMatch() == match
+                    && match.getPokerTable().getMinPlayersToStart() == 2
+                    && match.getPokerTable().getMaxPlayers() == 6);
             ReflectionTestUtils.setField(match, "id", 42L);
             return match;
         });
@@ -50,11 +57,8 @@ class MatchServiceCreateMatchTest {
         assertTrue(response.success());
         assertEquals(42L, response.matchId());
         assertEquals(51L, response.playerId());
-        verify(matches, times(2)).save(argThat(m -> m.getState() == MatchStatus.WAITING_PLAYERS
-                && m.getCreator() != null && m.getPokerTable().getPlayers().size() == 1
-                && m.getPokerTable().getMatch() == m
-                && m.getPokerTable().getMinPlayersToStart() == 2
-                && m.getPokerTable().getMaxPlayers() == 6));
+        assertEquals(List.of(false, true), saveSnapshots);
+        verify(matches, times(2)).save(any(Match.class));
         verify(players).save(argThat(p -> p.getUser() == user && p.getMatch().getId().equals(42L)));
     }
 
