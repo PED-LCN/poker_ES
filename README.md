@@ -110,6 +110,16 @@ Retorna `200 OK` com partidas em espera que ainda tenham vaga. Exemplo de item d
 
 `creatorId` é o identificador do `Player` criador da partida. Uma lista vazia é retornada como `[]`. Mesas cheias e partidas iniciadas não aparecem.
 
+### Criar partida
+
+Crie uma partida e sua mesa com `POST /poker/partidas`, informando o usuário criador e os limites da mesa:
+
+```json
+{"userId":1,"minPlayersToStart":2,"maxPlayers":9}
+```
+
+O endpoint retorna `201 Created` com `matchId` e `playerId` do criador. O criador já ocupa uma vaga e pode usar esse `playerId` para iniciar a partida. Os limites aceitos vão de 2 a 9 jogadores, e o mínimo não pode exceder o máximo. Usuário inexistente retorna `404`; dados inválidos retornam `400`.
+
 ### Entrar em uma partida — US10
 
 Use o `id` do **usuário** cadastrado em `idUsuario`:
