@@ -20,6 +20,7 @@ import engenharia.de.software.poker.api.repository.UserRepository;
 import engenharia.de.software.poker.api.repository.proxy.AvailableMatchesProvider;
 import engenharia.de.software.poker.api.repository.proxy.JpaAvailableMatchesProvider;
 import engenharia.de.software.poker.api.repository.proxy.MatchRepositoryCacheProxy;
+import engenharia.de.software.poker.api.service.command.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +39,7 @@ public class MatchService {
     private final UserRepository userRepository;
     private final PokerRoundRepository pokerRoundRepository;
     private final MatchStartSubject matchStartSubject;
+    private final MatchCommandInvoker commandInvoker;
 
     public MatchService(MatchRepository matchRepository,
                         PlayerRepository playerRepository,
@@ -66,19 +68,35 @@ public class MatchService {
                 new MatchStartEventPublisher(List.of(new InitialCardDistributionObserver(cardDistributionService))));
     }
 
-    @Autowired
     public MatchService(MatchRepository matchRepository,
                         AvailableMatchesProvider availableMatchesProvider,
                         PlayerRepository playerRepository,
                         UserRepository userRepository,
                         PokerRoundRepository pokerRoundRepository,
                         MatchStartSubject matchStartSubject) {
+        this(matchRepository, availableMatchesProvider, playerRepository, userRepository,
+                pokerRoundRepository, matchStartSubject, new MatchCommandInvoker());
+    }
+
+    public MatchService(MatchRepository matchRepository, AvailableMatchesProvider provider,
+                        PlayerRepository players, UserRepository users, CardDistributionService cards,
+                        PokerRoundRepository rounds, MatchCommandInvoker invoker) {
+        this(matchRepository, provider, players, users, rounds,
+                new MatchStartEventPublisher(List.of(new InitialCardDistributionObserver(cards))), invoker);
+    }
+
+    @Autowired
+    public MatchService(MatchRepository matchRepository, AvailableMatchesProvider availableMatchesProvider,
+                        PlayerRepository playerRepository, UserRepository userRepository,
+                        PokerRoundRepository pokerRoundRepository, MatchStartSubject matchStartSubject,
+                        MatchCommandInvoker commandInvoker) {
         this.matchRepository = matchRepository;
         this.availableMatchesProvider = availableMatchesProvider;
         this.playerRepository = playerRepository;
         this.userRepository = userRepository;
         this.pokerRoundRepository = pokerRoundRepository;
         this.matchStartSubject = matchStartSubject;
+        this.commandInvoker = commandInvoker;
     }
 
     @Transactional
@@ -112,55 +130,18 @@ public class MatchService {
 
     @Transactional
     public MatchEntryResponse joinMatch(Long matchId, Long userId) {
-        Match match = matchRepository.findById(matchId)
-                .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
-
-        match.validateCanJoin();
-
-        var user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-
-        if (playerRepository.existsByMatchIdAndUserId(matchId, userId)) {
-            throw new InvalidMatchStateException("User has already joined this match.");
-        }
-
-        PokerTable table = match.getPokerTable();
-
-        if (!table.isAvailable()) {
-            throw new TableFullException("Cannot join. The table is full.");
-        }
-
-        Player player = new Player();
-        player.setUser(user);
-        player.setMatch(match);
-        player = playerRepository.save(player);
-        table.addPlayer(player);
-        matchRepository.save(match);
+        MatchEntryResponse result = commandInvoker.invoke(new JoinMatchCommand(
+                matchId, userId, matchRepository, userRepository, playerRepository));
         invalidateAvailableMatchesAfterCommit();
-
-        return new MatchEntryResponse(true, "Player successfully joined the match.", matchId, player.getId());
+        return result;
     }
 
     @Transactional
     public ApiResponse startMatch(Long matchId, Long requestingPlayerId) {
-        Match match = matchRepository.findById(matchId)
-                .orElseThrow(() -> new ResourceNotFoundException("Match not found."));
-
-        match.validateCanStart();
-
-        validateCreator(match, matchId, requestingPlayerId);
-
-        PokerTable table = match.getPokerTable();
-
-        if (table.getPlayers().size() < table.getMinPlayersToStart()) {
-            throw new NotEnoughPlayersException("Not enough players to start the match.");
-        }
-
-        match.start();
-        Match savedMatch = matchRepository.save(match);
-        matchStartSubject.notifyMatchStarted(savedMatch);
+        ApiResponse result = commandInvoker.invoke(new StartMatchCommand(
+                matchId, requestingPlayerId, matchRepository, matchStartSubject));
         invalidateAvailableMatchesAfterCommit();
-        return new ApiResponse(true, "Match started and cards distributed successfully.");
+        return result;
     }
 
     @Transactional
