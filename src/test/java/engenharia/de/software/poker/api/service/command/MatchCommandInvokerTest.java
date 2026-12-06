@@ -8,6 +8,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -46,5 +48,21 @@ class MatchCommandInvokerTest {
 
         assertThrows(UnauthorizedActionException.class, () -> invoker.invoke(command));
         assertTrue(invoker.getExecutionHistory().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should keep only the most recent executions in history")
+    void shouldEvictOldExecutionsWhenHistoryIsFull() {
+        AtomicInteger commandNumber = new AtomicInteger();
+        when(command.execute()).thenReturn("OK");
+        when(command.getCommandName()).thenAnswer(invocation -> "command-" + commandNumber.getAndIncrement());
+
+        for (int i = 0; i < 1_001; i++) {
+            invoker.invoke(command);
+        }
+
+        assertEquals(1_000, invoker.getExecutionHistory().size());
+        assertEquals("command-1", invoker.getExecutionHistory().getFirst().commandName());
+        assertEquals("command-1000", invoker.getExecutionHistory().getLast().commandName());
     }
 }

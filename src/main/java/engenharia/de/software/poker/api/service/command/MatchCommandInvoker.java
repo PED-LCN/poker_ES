@@ -3,26 +3,35 @@ package engenharia.de.software.poker.api.service.command;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 @Component
 public class MatchCommandInvoker {
 
-    private final List<CommandExecutionRecord> executionHistory = new CopyOnWriteArrayList<>();
+    private static final int MAX_HISTORY_SIZE = 1_000;
+
+    private final Deque<CommandExecutionRecord> executionHistory = new ArrayDeque<>();
 
     public <R> R invoke(MatchCommand<R> command) {
         R result = command.execute();
-        executionHistory.add(new CommandExecutionRecord(command.getCommandName(), LocalDateTime.now()));
+        recordExecution(new CommandExecutionRecord(command.getCommandName(), LocalDateTime.now()));
         return result;
     }
 
-    public List<CommandExecutionRecord> getExecutionHistory() {
-        return Collections.unmodifiableList(executionHistory);
+    private synchronized void recordExecution(CommandExecutionRecord record) {
+        executionHistory.addLast(record);
+        if (executionHistory.size() > MAX_HISTORY_SIZE) {
+            executionHistory.removeFirst();
+        }
     }
 
-    public void clearHistory() {
+    public synchronized List<CommandExecutionRecord> getExecutionHistory() {
+        return List.copyOf(executionHistory);
+    }
+
+    public synchronized void clearHistory() {
         executionHistory.clear();
     }
 }
