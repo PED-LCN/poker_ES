@@ -170,7 +170,7 @@ Exemplo de resposta `200 OK`:
 {"roundId":1,"playerId":2,"cards":[{"rank":"AS","suit":"COPAS","dealOrder":2},{"rank":"REI","suit":"PAUS","dealOrder":4}]}
 ```
 
-`POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuição; tentar distribuir novamente retorna `409`. O identificador da rodada não é devolvido pela resposta de início nesta versão.
+`POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuição; tentar distribuir novamente retorna `409`. A resposta de inicio inclui `roundId`, usado para consultar cartas e finalizar a rodada.
 
 Para marcar uma rodada como concluída e permitir o encerramento da partida, o criador envia:
 
