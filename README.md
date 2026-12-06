@@ -110,6 +110,16 @@ Retorna `200 OK` com partidas em espera que ainda tenham vaga. Exemplo de item d
 
 `creatorId` √© o identificador do `Player` criador da partida. Uma lista vazia √© retornada como `[]`. Mesas cheias e partidas iniciadas n√£o aparecem.
 
+### Criar partida
+
+Crie uma partida e sua mesa com `POST /poker/partidas`, informando o usu√°rio criador e os limites da mesa:
+
+```json
+{"userId":1,"minPlayersToStart":2,"maxPlayers":9}
+```
+
+O endpoint retorna `201 Created` com `matchId` e `playerId` do criador. O criador j√° ocupa uma vaga e pode usar esse `playerId` para iniciar a partida. Os limites aceitos v√£o de 2 a 9 jogadores, e o m√≠nimo n√£o pode exceder o m√°ximo. Usu√°rio inexistente retorna `404`; dados inv√°lidos retornam `400`.
+
 ### Entrar em uma partida ‚Äî US10
 
 Use o `id` do **usu√°rio** cadastrado em `idUsuario`:
@@ -173,3 +183,13 @@ A opera√ß√£o exige que as cartas j√° tenham sido distribu√≠das e que o solicitan
 ## Escopo atual
 
 Ainda n√£o h√° endpoints para criar partidas/mesas ou novas rodadas, nem para autenticar usu√°rios. Por isso, o fluxo completo n√£o pode ser iniciado apenas pelas rotas p√∫blicas: √© preciso ter uma partida e seu criador previamente cadastrados no banco. A consulta de cartas recebe o `playerId` na URL e ainda n√£o verifica a identidade de quem faz a requisi√ß√£o.
+
+
+## PontuaÁ„o por Strategy
+`POST /poker/rodadas/{idRodada}/finalizar?idJogador={criador}` conclui a rodada,
+revela cinco cartas comunit·rias e retorna vencedores, categoria e pontos de desempate.
+Usa a melhor combinaÁ„o de cinco entre sete cartas; empates retornam todos os vencedores.
+A rota `/concluir` permanece compatÌvel e tambÈm calcula o resultado.
+A finalizaÁ„o exige o criador associado ‡ partida e cartas distribuÌdas.
+Um bloqueio pessimista serializa finalizaÁıes da mesma rodada na transaÁ„o.
+O identificador informado ainda n„o substitui autenticaÁ„o de usu·rio.

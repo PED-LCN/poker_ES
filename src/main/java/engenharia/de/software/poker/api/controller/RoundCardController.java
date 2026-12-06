@@ -17,6 +17,14 @@ public class RoundCardController {
     private final CardDistributionService cardDistributionService;
     private final PokerRoundService pokerRoundService;
 
+    private final engenharia.de.software.poker.api.service.RoundScoringService scoringService;
+
+    @PostMapping("/{idRodada}/finalizar")
+    public ResponseEntity<engenharia.de.software.poker.api.dto.card.RoundResultResponse> scoreRound(
+            @PathVariable Long idRodada, @RequestParam("idJogador") Long playerId) {
+        return ResponseEntity.ok(scoringService.finishRound(idRodada, playerId));
+    }
+
     @PostMapping("/{idRodada}/concluir")
     public ResponseEntity<ApiResponse> finishRound(@PathVariable Long idRodada,
                                                     @RequestParam("idJogador") Long playerId) {

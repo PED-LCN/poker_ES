@@ -17,7 +17,7 @@ public class StartMatchCommand implements MatchCommand<ApiResponse> {
     private final Long matchId;
     private final Long requestingPlayerId;
     private final MatchRepository matchRepository;
-    private final CardDistributionService cardDistributionService;
+    private final engenharia.de.software.poker.api.observer.MatchStartSubject subject;
 
     public StartMatchCommand(
             Long matchId,
@@ -27,7 +27,16 @@ public class StartMatchCommand implements MatchCommand<ApiResponse> {
         this.matchId = matchId;
         this.requestingPlayerId = requestingPlayerId;
         this.matchRepository = matchRepository;
-        this.cardDistributionService = cardDistributionService;
+        this.subject = new engenharia.de.software.poker.api.observer.MatchStartEventPublisher(
+                java.util.List.of(new engenharia.de.software.poker.api.observer.InitialCardDistributionObserver(cardDistributionService)));
+    }
+
+    public StartMatchCommand(Long matchId, Long requestingPlayerId, MatchRepository matchRepository,
+                             engenharia.de.software.poker.api.observer.MatchStartSubject subject) {
+        this.matchId = matchId;
+        this.requestingPlayerId = requestingPlayerId;
+        this.matchRepository = matchRepository;
+        this.subject = subject;
     }
 
     @Override
@@ -45,7 +54,7 @@ public class StartMatchCommand implements MatchCommand<ApiResponse> {
 
         match.start();
         Match savedMatch = matchRepository.save(match);
-        cardDistributionService.createAndDistributeInitialRound(savedMatch);
+        subject.notifyMatchStarted(savedMatch);
 
         return new ApiResponse(true, "Match started and cards distributed successfully.");
     }

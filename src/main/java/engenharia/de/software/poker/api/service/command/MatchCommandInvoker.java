@@ -16,7 +16,19 @@ public class MatchCommandInvoker {
 
     public <R> R invoke(MatchCommand<R> command) {
         R result = command.execute();
-        recordExecution(new CommandExecutionRecord(command.getCommandName(), LocalDateTime.now()));
+        String name = command.getCommandName();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
+                && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            recordExecution(new CommandExecutionRecord(name, LocalDateTime.now()));
+                        }
+                    });
+        } else {
+            recordExecution(new CommandExecutionRecord(name, LocalDateTime.now()));
+        }
         return result;
     }
 
