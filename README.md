@@ -170,7 +170,7 @@ Exemplo de resposta `200 OK`:
 {"roundId":1,"playerId":2,"cards":[{"rank":"AS","suit":"COPAS","dealOrder":2},{"rank":"REI","suit":"PAUS","dealOrder":4}]}
 ```
 
-`POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuiÃ§Ã£o; tentar distribuir novamente retorna `409`. O identificador da rodada nÃ£o Ã© devolvido pela resposta de inÃ­cio nesta versÃ£o.
+`POST /poker/rodadas/{idRodada}/distribuir` distribui cartas somente a uma rodada existente que ainda esteja aguardando distribuiÃ§Ã£o; tentar distribuir novamente retorna `409`. A resposta de inicio inclui `roundId`, usado para consultar cartas e finalizar a rodada.
 
 Para marcar uma rodada como concluÃ­da e permitir o encerramento da partida, o criador envia:
 
@@ -193,3 +193,7 @@ A rota `/concluir` permanece compatível e também calcula o resultado.
 A finalização exige o criador associado à partida e cartas distribuídas.
 Um bloqueio pessimista serializa finalizações da mesma rodada na transação.
 O identificador informado ainda não substitui autenticação de usuário.
+
+
+A resposta de `POST /poker/{idPartida}/iniciar?idJogador={criador}` inclui
+`success`, `message` e `roundId`. Use esse identificador nas rotas `/poker/rodadas/{roundId}`.

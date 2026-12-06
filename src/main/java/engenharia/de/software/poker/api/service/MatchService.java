@@ -141,7 +141,9 @@ public class MatchService {
         ApiResponse result = commandInvoker.invoke(new StartMatchCommand(
                 matchId, requestingPlayerId, matchRepository, matchStartSubject));
         invalidateAvailableMatchesAfterCommit();
-        return result;
+        Long roundId = pokerRoundRepository.findFirstByMatchIdOrderByIdDesc(matchId)
+                .map(engenharia.de.software.poker.api.model.entity.PokerRound::getId).orElse(null);
+        return new ApiResponse(result.success(), result.message(), roundId);
     }
 
     @Transactional
