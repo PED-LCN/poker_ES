@@ -193,3 +193,7 @@ A rota `/concluir` permanece compatível e também calcula o resultado.
 A finalização exige o criador associado à partida e cartas distribuídas.
 Um bloqueio pessimista serializa finalizações da mesma rodada na transação.
 O identificador informado ainda não substitui autenticação de usuário.
+
+
+A resposta de `POST /poker/{idPartida}/iniciar?idJogador={criador}` inclui
+`success`, `message` e `roundId`. Use esse identificador nas rotas `/poker/rodadas/{roundId}`.

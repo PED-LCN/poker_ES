@@ -48,8 +48,11 @@ class MatchServiceStateTest {
         when(matchRepository.findById(3L)).thenReturn(Optional.of(match));
         when(matchRepository.save(match)).thenReturn(match);
 
+        var round = engenharia.de.software.poker.api.model.entity.PokerRound.builder().id(91L).match(match).build();
+        when(pokerRoundRepository.findFirstByMatchIdOrderByIdDesc(3L)).thenReturn(Optional.of(round));
         var result = service.startMatch(3L, 10L);
 
+        assertEquals(91L, result.roundId());
         assertTrue(result.success());
         assertEquals(MatchStatus.IN_PROGRESS, match.getState());
         verify(cardDistributionService).createAndDistributeInitialRound(match);
